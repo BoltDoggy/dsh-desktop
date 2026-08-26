@@ -28,7 +28,7 @@ pnpm install        # 安装依赖
 pnpm dev            # 开发模式（HMR）
 pnpm typecheck      # TS7 (tsc) 类型检查
 pnpm lint           # ESLint
-pnpm prepare:dsh    # 生成 build/dsh-runtime-<version>.tgz（npm 安装锁定版本的 dsh）
+pnpm prepare:dsh    # 生成 build/dsh-runtime-<version>.tgz（pnpm hoisted 安装锁定版本的 dsh）
 pnpm build:unpack   # 打包未分发的目录版（mac: dist/mac-arm64/）
 pnpm build:mac      # macOS 安装包
 pnpm build:win      # Windows 安装包

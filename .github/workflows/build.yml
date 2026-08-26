@@ -89,13 +89,9 @@ jobs:
           key: dsh-runtime-v1-${{ runner.os }}-${{ hashFiles('scripts/prepare-dsh-runtime.mjs') }}-${{ steps.dsh.outputs.version }}
       - name: Prepare dsh runtime (skipped when cached)
         shell: bash
-        env:
-          # mac runner has 7 GB RAM → V8 caps the heap near 2 GB and npm's
-          # install of dsh (~455 packages) OOMs; raise it explicitly
-          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           if ls build/dsh-runtime-*.tgz >/dev/null 2>&1; then
-            echo "dsh runtime tarball restored from cache, skipping npm install"
+            echo "dsh runtime tarball restored from cache, skipping pnpm install"
           else
             pnpm prepare:dsh
           fi
