@@ -62,8 +62,15 @@ readFileSync(bin) // throws if the install produced no CLI
 // unsupported by bsdtar): each hoisted file maps 1:1 to a path, so tar never
 // emits hard-link entries; the store hardlinks themselves don't survive
 // archiving, which is exactly what we want.
+// --force-local only on Windows GNU tar (GH runners ship GNU tar there):
+// it otherwise parses "D:\..." as host:path remote syntax. macOS/Linux
+// (bsdtar/GNU) neither need nor accept the flag uniformly (bsdtar errors).
+const tarFlags = process.platform === 'win32' ? '--force-local' : ''
 const archive = join(root, 'build', `dsh-runtime-${version}.tgz`)
 rmSync(archive, { force: true })
-execSync(`tar -czf ${JSON.stringify(archive)} -C ${JSON.stringify(target)} .`, { stdio: 'inherit' })
+execSync(
+  `tar ${tarFlags} -czf ${JSON.stringify(archive)} -C ${JSON.stringify(target)} .`.replace('  ', ' '),
+  { stdio: 'inherit' }
+)
 console.log(`dsh runtime ready: ${bin}`)
 console.log(`dsh runtime archive: ${archive}`)
