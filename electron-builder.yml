@@ -38,9 +38,10 @@ mac:
 dmg:
   artifactName: ${name}-${version}.${ext}
 linux:
+  # snap dropped: electron-updater cannot update snaps and CI builds would
+  # require destructive snapcraft; AppImage + deb cover desktop use
   target:
     - AppImage
-    - snap
     - deb
   maintainer: electronjs.org
   category: Utility

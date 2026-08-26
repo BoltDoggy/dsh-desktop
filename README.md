@@ -1,5 +1,7 @@
 # DeepSeek Harness Desktop
 
+[![build](https://github.com/BoltDoggy/dsh-desktop/actions/workflows/build.yml/badge.svg)](https://github.com/BoltDoggy/dsh-desktop/actions/workflows/build.yml)
+
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（dsh）的 Electron 桌面壳：把 `dsh web` 作为 sidecar 子进程托管，双击即用 dsh 的 Web UI，无需终端或本地 Node。
 
 架构与设计决策详见 [docs/dsh-electron-desktop.md](docs/dsh-electron-desktop.md)（含上游调研、方案对比、M1/M2 实施记录）。
@@ -37,7 +39,8 @@ pnpm build:linux    # Linux 安装包
 
 - 发布源为 GitHub Releases（`electron-builder.yml` 的 `publish` 段，仓库 `BoltDoggy/dsh-desktop`；dev 调试用 `dev-app-update.yml`）。
 - 打包 App 启动 10 秒后静默检查，此后每 6 小时复查；下载完成后弹窗「重启并安装」（安装前先回收 sidecar）。文件菜单「检查更新…」可手动触发，结果有弹窗反馈。dev 模式自动禁用。
-- 发布新版：改 `package.json` 版本 → `pnpm build:mac` → `GH_TOKEN=<token> npx electron-builder --mac --publish always`（win/linux 同理）。macOS **应用更新需签名构建**（Developer ID + notarize），未签名构建只会把更新错误写进日志。
+- CI（`.github/workflows/build.yml`）：push 到 main / PR / 手动触发 → lint + typecheck + 三平台打包，产物上传为 workflow artifacts；push `v*` tag → 自动发布到 GitHub Releases。
+- 发布新版：改 `package.json` 版本 → 提交并打 tag（`v1.0.1`，须与版本号一致，CI 会校验）→ push tag，GitHub Actions 三平台构建并发布；无需本地 `GH_TOKEN` 手动 publish。macOS **应用更新需签名构建**（Developer ID + notarize），未签名构建只会把更新错误写进日志。
 - 当前 App 未签名：更新通道已接线并验证错误路径（无 release 时静默记录，不影响使用）。
 
 ## 开发

@@ -196,7 +196,7 @@ const child = spawn(process.execPath, [dshBinJs, 'web', '--no-open', '--port', S
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | M1 最小壳 ✅ | §3.1–§3.4：spawn + `--no-open` + 端口/就绪管理 + 生命周期回收；dev 模式用系统 Node | `pnpm dev` 打开窗口即用 dsh Web UI；退出 App 后 `ps` 无残留 dsh 进程；杀掉子进程窗口显示错误页 |
-| M2 可分发 ✅（核心） | §4.2 运行时打包（tarball + 首启解压）；三平台 `build:win/mac/linux`；auto-update 已接 GitHub Releases（`BoltDoggy/dsh-desktop`，见 README「自动更新」；macOS 应用更新需签名，待签名后端到端验证）。**未完**：无 Node 干净虚拟机验证待做 | 打包 App 冷启动：解压 runtime → sidecar 在 App 自身二进制下 ready → HTTP 200 → 退出无残留；二次启动复用 runtime（均实测通过）；更新检查错误路径实测优雅降级（无 release 时仅记日志） |
+| M2 可分发 ✅（核心） | §4.2 运行时打包（tarball + 首启解压）；三平台 `build:win/mac/linux`；auto-update 已接 GitHub Releases（`BoltDoggy/dsh-desktop`，见 README「自动更新」；macOS 应用更新需签名，待签名后端到端验证）；GitHub Actions 构建已接（`.github/workflows/build.yml`：push/PR 出 artifacts，`v*` tag 三平台发布 Releases；linux 去 snap——electron-updater 不支持 snap 更新且 CI 需破坏性 snapcraft）。**未完**：无 Node 干净虚拟机验证待做 | 打包 App 冷启动：解压 runtime → sidecar 在 App 自身二进制下 ready → HTTP 200 → 退出无残留；二次启动复用 runtime（均实测通过）；更新检查错误路径实测优雅降级（无 release 时仅记日志） |
 | M3 桌面化 | workspace 选择/切换（不做——dsh Web UI 自带 workspace 管理，见 §3.5 决策记录）、首启凭据引导（不做——dsh Web UI 自带引导，见 §3.6 决策记录）、崩溃日志落盘（✅ userData/logs，留 20 份）、托盘/关窗驻留（✅ 三平台托盘：关窗驻留 + 菜单「打开主窗口/重启 dsh 服务/检查更新/退出」；Windows 左键点托盘唤起窗口，macOS 点按即菜单（设 context menu 后 click 事件不触发，平台惯例）；托盘创建失败或环境无系统托盘时回退为关窗即退出）、深色标题栏跟随（✅ macOS `hiddenInset` + 深色背景，traffic lights 内嵌） | 手工验收清单 |
 | M4（可选） | 方案 B：`file://` + IPC transport，去端口 | 跟随上游 seam 稳定度另行立项 |
 
