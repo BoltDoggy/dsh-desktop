@@ -3,6 +3,7 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { DshManager } from './dsh'
+import { setupUpdater, checkForUpdates } from './updater'
 
 let mainWindow: BrowserWindow | null = null
 let manager: DshManager | null = null
@@ -112,6 +113,10 @@ function setupMenu(): void {
           accelerator: 'CmdOrCtrl+Alt+R',
           click: () => void manager?.restart()
         },
+        {
+          label: '检查更新…',
+          click: () => checkForUpdates()
+        },
         { type: 'separator' },
         ...quitMenu
       ]
@@ -172,6 +177,9 @@ if (!gotTheLock) {
     setupMenu()
     createWindow()
     startDsh()
+    // Background update checks against GitHub Releases; cleanup() runs before
+    // quit-and-install so the sidecar is reaped first.
+    setupUpdater(() => cleanup())
 
     app.on('activate', function () {
       // On macOS it's common to re-create a window in the app when the
