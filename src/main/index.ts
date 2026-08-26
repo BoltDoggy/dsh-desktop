@@ -36,6 +36,10 @@ function createWindow(): void {
     autoHideMenuBar: true,
     backgroundColor: '#101014',
     title: 'DeepSeek Harness',
+    // The startup/error pages are dark; match the native chrome to them and
+    // follow system theme switches while the sidecar UI is loaded too.
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 16 },
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
