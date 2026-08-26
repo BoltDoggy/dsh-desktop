@@ -1,0 +1,107 @@
+@import './base.css';
+
+/* Startup / error page for the dsh sidecar. */
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #101014;
+  color: #e6e6e6;
+  user-select: none;
+}
+
+.dsh {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 720px;
+  padding: 32px;
+  text-align: center;
+}
+
+.dsh h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.dsh--crashed h1 {
+  color: #ff7b72;
+}
+
+.dsh__spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #30303a;
+  border-top-color: #e6e6e6;
+  border-radius: 50%;
+  animation: dsh-spin 0.9s linear infinite;
+  margin-bottom: 6px;
+}
+
+@keyframes dsh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dsh__hint,
+.dsh__elapsed,
+.dsh__reason {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #9d9da8;
+}
+
+.dsh__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.dsh button {
+  padding: 7px 18px;
+  font-size: 13px;
+  color: #101014;
+  background-color: #e6e6e6;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dsh button:hover {
+  background-color: #ffffff;
+}
+
+.dsh .dsh__secondary {
+  color: #e6e6e6;
+  background-color: transparent;
+  border: 1px solid #4a4a55;
+}
+
+.dsh .dsh__secondary:hover {
+  background-color: #1c1c22;
+}
+
+.dsh__log {
+  align-self: stretch;
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 10px;
+  padding: 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+  color: #b8b8c2;
+  background-color: #17171d;
+  border: 1px solid #26262e;
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+}
