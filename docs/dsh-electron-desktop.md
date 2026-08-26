@@ -132,7 +132,7 @@ Electron 主进程作为**监督进程**，spawn 一个 `dsh web --no-open` 子�
 
 **M3 实施记录（凭据引导 + 崩溃日志落盘，2026-08）：**
 
-- **凭据引导（只提示，不做表单）**：`hasCredentials(workspace)` 按 dsh 的解析链探测（env `DEEPSEEK_API_KEY` → `$DSH_HOME/.credentials.yaml` 非空 → workspace/home 的 `.env` 中含 `DEEPSEEK_API_KEY=`），结果随 `DshStatus.credentials` 下发；缺失时启动页展示引导（终端 `dsh` 登录 / 设环境变量）+「重新检测」。App 始终不代理、不存储 Key。
+- **凭据引导（已移除）**：曾按本节实现启动页探测 + 提示，后确认 dsh Web UI 自带首启引导，壳层再提示属冗余，已删（2026-08）。本节保留为「不做」的决策记录：App 始终不代理、不存储 Key，缺凭据时由 dsh UI 自行引导。
 - **崩溃日志落盘**：状态转 `crashed` 时把内存 log tail 写到 `<userData>/logs/dsh-<时间戳>.log`（保留最近 20 份，`dsh-*.log` 按名排序轮转）；错误页显示保存路径并附「打开位置」（`shell.showItemInFolder`）。
 
 ### 3.7 与当前模板（本项目）的落地改动清单
@@ -198,7 +198,7 @@ const child = spawn(process.execPath, [dshBinJs, 'web', '--no-open', '--port', S
 |---|---|---|
 | M1 最小壳 ✅ | §3.1–§3.4：spawn + `--no-open` + 端口/就绪管理 + 生命周期回收；dev 模式用系统 Node | `pnpm dev` 打开窗口即用 dsh Web UI；退出 App 后 `ps` 无残留 dsh 进程；杀掉子进程窗口显示错误页 |
 | M2 可分发 ✅（核心） | §4.2 运行时打包（tarball + 首启解压）；三平台 `build:win/mac/linux`。**未完**：auto-update 通道需定发布源（GitHub Releases / 自有服务器），无 Node 干净虚拟机验证待做 | 打包 App 冷启动：解压 runtime → sidecar 在 App 自身二进制下 ready → HTTP 200 → 退出无残留；二次启动复用 runtime（均实测通过） |
-| M3 桌面化 | workspace 选择/切换（§3.5，✅）、首启凭据引导（§3.6，✅ 仅提示不做表单）、崩溃日志落盘（✅ userData/logs，留 20 份）、托盘/关窗驻留（macOS 关窗驻留已由默认行为覆盖，托盘未做）、深色标题栏跟随（未做） | 手工验收清单 |
+| M3 桌面化 | workspace 选择/切换（§3.5，✅）、首启凭据引导（不做——dsh Web UI 自带引导，见 §3.6 决策记录）、崩溃日志落盘（✅ userData/logs，留 20 份）、托盘/关窗驻留（macOS 关窗驻留已由默认行为覆盖，托盘未做）、深色标题栏跟随（未做） | 手工验收清单 |
 | M4（可选） | 方案 B：`file://` + IPC transport，去端口 | 跟随上游 seam 稳定度另行立项 |
 
 ## 6. 风险与开放问题
