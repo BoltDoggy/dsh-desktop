@@ -6,6 +6,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
   type Dirent
 } from 'node:fs'
@@ -143,6 +144,36 @@ function resolveSpawnSpec(): SpawnSpec {
     : { command: 'npx', args: ['-y', '@deepseek-ai/dsh'], shell: false }
 }
 
+/** Persisted workspace choice (the in-app folder picker), under userData. */
+function workspacePrefPath(): string {
+  return join(app.getPath('userData'), 'workspace.json')
+}
+
+function readPersistedWorkspace(): string | null {
+  try {
+    const value = JSON.parse(readFileSync(workspacePrefPath(), 'utf8')).workspace
+    // A directory that vanished since the pick is worthless — fall back.
+    return typeof value === 'string' && value !== '' && statSync(value).isDirectory() ? value : null
+  } catch {
+    return null
+  }
+}
+
+function persistWorkspace(dir: string): void {
+  try {
+    writeFileSync(workspacePrefPath(), `${JSON.stringify({ workspace: dir }, null, 2)}\n`)
+  } catch (error) {
+    console.error(`[dsh] could not persist workspace choice: ${String(error)}`)
+  }
+}
+
+/** Sidecar cwd = dsh workspace root: DSH_WORKSPACE beats the pick, homedir is the floor. */
+function resolveWorkspace(): string {
+  const fromEnv = process.env.DSH_WORKSPACE?.trim()
+  if (fromEnv) return fromEnv
+  return readPersistedWorkspace() ?? homedir()
+}
+
 /** Ask the OS for a free loopback port (listen on 0, read it back, release). */
 function allocateLoopbackPort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -196,6 +227,16 @@ export class DshManager {
   private readonly listeners = new Set<(status: DshStatus) => void>()
   /** Resolves when the current child has exited; never rejects. */
   private exited: Promise<void> = Promise.resolve()
+  /** Serializes restarts so two callers cannot interleave teardown/start. */
+  private restartChain: Promise<void> = Promise.resolve()
+  /** Workspace root used as the sidecar cwd (docs §3.5). */
+  private workspace: string = resolveWorkspace()
+  /**
+   * Bumped whenever the current boot is abandoned (restart). An in-flight
+   * doStart from an older generation must stop silently instead of emitting
+   * terminal states over the newer boot's.
+   */
+  private generation = 0
 
   /** Subscribe to state transitions; returns an unsubscribe function. */
   onState(listener: (status: DshStatus) => void): () => void {
@@ -208,6 +249,7 @@ export class DshManager {
   get status(): DshStatus {
     return {
       state: this.state,
+      workspace: this.workspace,
       port: this.port,
       url: this.port === null ? null : `http://127.0.0.1:${this.port}`,
       exitCode: this.exitCode,
@@ -222,11 +264,37 @@ export class DshManager {
     return this.startPromise
   }
 
-  /** Stop whatever runs, then boot again. */
-  async restart(): Promise<void> {
+  /** Stop whatever runs, then boot again. Serialized: concurrent callers queue. */
+  restart(): Promise<void> {
+    const previous = this.restartChain
+    const next = previous.then(
+      () => this.doRestart(),
+      () => this.doRestart()
+    )
+    this.restartChain = next
+    return next
+  }
+
+  private async doRestart(): Promise<void> {
+    // Invalidate any in-flight boot before awaiting teardown so its doStart
+    // stops at the next generation check instead of racing this one.
+    this.generation++
     await this.teardown(null)
     this.startPromise = null
     await this.start()
+  }
+
+  /**
+   * Switch the dsh workspace root (the sidecar cwd), persist the choice, and
+   * reboot the sidecar into it. An explicit in-app pick outranks the
+   * DSH_WORKSPACE env default for the rest of the session.
+   */
+  async setWorkspace(dir: string): Promise<void> {
+    this.workspace = dir
+    delete process.env.DSH_WORKSPACE
+    persistWorkspace(dir)
+    this.logLine(`workspace set to ${dir}; restarting sidecar`)
+    await this.restart()
   }
 
   /**
@@ -294,6 +362,7 @@ export class DshManager {
   }
 
   private async doStart(): Promise<void> {
+    const gen = ++this.generation
     this.exitCode = null
     this.signal = null
     this.tearingDown = false
@@ -303,15 +372,17 @@ export class DshManager {
     try {
       port = await allocateLoopbackPort()
     } catch (error) {
+      if (gen !== this.generation) return
       this.logLine(`could not reserve a loopback port: ${String(error)}`)
       this.setState('crashed')
       return
     }
+    if (gen !== this.generation) return
     this.port = port
 
     const { command, args: baseArgs, shell, env: specEnv } = resolveSpawnSpec()
     const args = [...baseArgs, 'web', '--no-open', '--port', String(port)]
-    const cwd = process.env.DSH_WORKSPACE ?? homedir()
+    const cwd = this.workspace
     this.logLine(`spawn: ${command} ${args.join(' ')} (cwd: ${cwd})`)
 
     let child: ChildProcess
@@ -374,8 +445,10 @@ export class DshManager {
     })
 
     // A crash while serving (after doStart already reported ready) is the only
-    // transition not owned by the startup race below.
+    // transition not owned by the startup race below. Exits of superseded
+    // children (workspace switch) belong to the newer boot, not to us.
     void died.then(() => {
+      if (this.child !== child) return
       if (!this.tearingDown && this.state === 'ready') {
         this.logLine(
           `dsh exited unexpectedly (code=${String(this.exitCode)}, signal=${String(this.signal)})`
@@ -390,6 +463,7 @@ export class DshManager {
       sleep(READY_TIMEOUT_MS).then(() => 'timeout' as const)
     ])
 
+    if (gen !== this.generation) return
     if (outcome === 'ready') {
       this.setState('ready')
       return

@@ -118,6 +118,13 @@ Electron 主进程作为**监督进程**，spawn 一个 `dsh web --no-open` 子�
 - 通过设置 `DSH_HOME` 环境变量可以把 profile/凭据/配置定向到 App 自管理的目录（如 `app.getPath('userData')`）。首期建议**不隔离**、沿用用户已有的 `~/.dsh`（dsh CLI 用户可无缝共享配置与凭据），仅 dev 调试时用独立 `DSH_HOME`。
 - 开放问题：dsh Web UI 内是否支持运行中切换 workspace —— 上游文档未提及；若不支持，「切换文件夹」意味着以新 cwd 重启 dsh 子进程（会话是持久化的，重启代价可接受，待验证）。
 
+**M3 实施记录（workspace 选择/切换，2026-08）：**
+
+- **入口**：应用菜单「文件 → 选择工作区…」（`Cmd/Ctrl+Alt+O`）+ 启动/错误页底部常驻工作区条（显示目录名，悬停见全路径，「切换…」唤起同一对话框）。「重启 dsh 服务」也进了文件菜单（`Cmd/Ctrl+Alt+R`）。
+- **持久化**：选择写入 `<userData>/workspace.json`（`{ "workspace": <abs path> }`）；读取时校验目录仍存在，失效则回退 `~`。优先级：`DSH_WORKSPACE`（会话内，App 内选择后即失效）→ 持久化选择 → `~`。
+- **切换语义**：`DshManager.setWorkspace(dir)` → 持久化 → teardown 旧子进程 → 以新 cwd 重启 sidecar（即上文预设的「以新 cwd 重启」路线，会话由 dsh 自行持久化）。
+- **并发防护**：`restart` 经 promise 链串行化（并发调用排队）；`doStart` 引入世代计数，被取代的启动在端口分配后与就绪竞态结算后各检查一次世代，不再向新启动覆盖状态；旧子进程的 `exit` 事件以 `this.child !== child` 过滤，不会误报 crashed。
+
 ### 3.6 凭据与首启引导
 
 - 桌面 App 不代理 API Key 的存储，直接复用 dsh 的解析链（环境变量 → `$DSH_HOME/.credentials.yaml` → cwd `.env` → `$DSH_HOME/.env`）。
@@ -186,7 +193,7 @@ const child = spawn(process.execPath, [dshBinJs, 'web', '--no-open', '--port', S
 |---|---|---|
 | M1 最小壳 ✅ | §3.1–§3.4：spawn + `--no-open` + 端口/就绪管理 + 生命周期回收；dev 模式用系统 Node | `pnpm dev` 打开窗口即用 dsh Web UI；退出 App 后 `ps` 无残留 dsh 进程；杀掉子进程窗口显示错误页 |
 | M2 可分发 ✅（核心） | §4.2 运行时打包（tarball + 首启解压）；三平台 `build:win/mac/linux`。**未完**：auto-update 通道需定发布源（GitHub Releases / 自有服务器），无 Node 干净虚拟机验证待做 | 打包 App 冷启动：解压 runtime → sidecar 在 App 自身二进制下 ready → HTTP 200 → 退出无残留；二次启动复用 runtime（均实测通过） |
-| M3 桌面化 | workspace 选择/切换（§3.5）、首启凭据引导（§3.6）、崩溃日志落盘、托盘/关窗驻留、深色标题栏跟随 | 手工验收清单 |
+| M3 桌面化 | workspace 选择/切换（§3.5，✅ 见实施记录）、首启凭据引导（§3.6）、崩溃日志落盘、托盘/关窗驻留、深色标题栏跟随 | 手工验收清单 |
 | M4（可选） | 方案 B：`file://` + IPC transport，去端口 | 跟随上游 seam 稳定度另行立项 |
 
 ## 6. 风险与开放问题

@@ -105,3 +105,38 @@ body {
   border-radius: 8px;
   font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
 }
+
+/* Workspace footer: current sidecar cwd + switch entry. */
+
+.dsh__workspace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 12px;
+  color: #9d9da8;
+}
+
+.dsh__workspace-label {
+  max-width: 480px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.dsh__link {
+  padding: 2px 4px;
+  font-size: 12px;
+  color: #7ab0ff;
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.dsh__link:hover {
+  color: #a3c6ff;
+  background-color: transparent;
+  text-decoration: underline;
+}
