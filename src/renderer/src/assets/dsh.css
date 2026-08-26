@@ -12,6 +12,19 @@ body {
   user-select: none;
 }
 
+/* The whole page is one static surface — make it draggable to move the
+   window (hiddenInset keeps no usable native drag strip over web content).
+   Interactive children opt back out below. */
+body {
+  -webkit-app-region: drag;
+}
+
+.dsh button,
+.dsh pre,
+.dsh a {
+  -webkit-app-region: no-drag;
+}
+
 .dsh {
   display: flex;
   flex-direction: column;

@@ -37,10 +37,11 @@ function createWindow(): void {
     autoHideMenuBar: true,
     backgroundColor: '#101014',
     title: 'DeepSeek Harness',
-    // The startup/error pages are dark; match the native chrome to them and
-    // follow system theme switches while the sidecar UI is loaded too.
+    // hiddenInset keeps the native title bar: traffic lights inset at
+    // (16,16) and a system-managed drag strip across the top. The drag strip
+    // is where the user grabs the window; page content starts below it.
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 16 },
+    trafficLightPosition: { x: 14, y: 8 },
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -56,6 +57,27 @@ function createWindow(): void {
   mainWindow.webContents.setWindowOpenHandler((details) => {
     void shell.openExternal(details.url)
     return { action: 'deny' }
+  })
+
+  // The dsh web UI has no drag region of its own and hiddenInset leaves no
+  // usable native strip over web content, so inject one: a transparent strip
+  // pinned to the top of the sidecar page. It sits over the page's own top
+  // padding, so no interactive element is swallowed (verified against the
+  // sidebar/header layout).
+  const SIDECAR_DRAG_CSS = `
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      -webkit-app-region: drag;
+      z-index: 2147483647;
+    }
+  `
+  win.webContents.on('did-navigate', (_event, url) => {
+    if (isSidecarUrl(url)) void win.webContents.insertCSS(SIDECAR_DRAG_CSS)
   })
 
   // In-page navigation stays inside our origins (local page + sidecar); any
