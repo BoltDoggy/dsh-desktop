@@ -8,15 +8,15 @@
 
 ## 下载
 
-CI 每次构建产出三平台安装包（workflow [Artifacts](https://github.com/BoltDoggy/dsh-desktop/actions/workflows/build.yml)，需登录 GitHub 后在对应 run 页下载）：
+从 [Releases](https://github.com/BoltDoggy/dsh-desktop/releases/latest) 下载安装包：
 
-| 平台 | 产物 | 说明 |
+| 平台 | 文件 | 说明 |
 |---|---|---|
-| macOS (arm64) | `dsh-desktop-<版本>-arm64-mac.zip` | 未签名/notarize，首次打开需在「系统设置 → 隐私与安全性」放行 |
-| Windows (x64) | `dsh-desktop-<版本>-setup.exe` | NSIS 安装器 |
-| Linux (x64) | `dsh-desktop-<版本>.AppImage` / `.deb` | AppImage 免安装直跑 |
+| macOS (arm64) | [`dsh-desktop-1.0.0.dmg`](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop-1.0.0.dmg) / [zip](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/DeepSeek-Harness-1.0.0-arm64-mac.zip) | 未签名/notarize，首次打开需在「系统设置 → 隐私与安全性」放行 |
+| Windows (x64) | [`dsh-desktop-1.0.0-setup.exe`](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop-1.0.0-setup.exe) | NSIS 安装器 |
+| Linux (x64) | [AppImage](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop-1.0.0.AppImage) / [deb](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop_1.0.0_amd64.deb) | AppImage 免安装直跑 |
 
-正式版本走 GitHub Releases：push `v*` tag 自动构建发布（见下「自动更新」）。
+每次 push 的 CI 产物另见 workflow [Artifacts](https://github.com/BoltDoggy/dsh-desktop/actions/workflows/build.yml)（需登录 GitHub）。新版本发布流程见下「自动更新」。
 
 ## 工作方式
 
