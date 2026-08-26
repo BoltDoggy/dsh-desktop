@@ -46,7 +46,9 @@ jobs:
           - os: ubuntu-latest
             target: linux
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # win's cold npm install of dsh alone can exceed 30 min (Defender +
+    # per-package postinstalls); cache hits make this irrelevant afterwards
+    timeout-minutes: 60
     env:
       # v* tags publish to GitHub Releases; branch/PR builds only package
       PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
