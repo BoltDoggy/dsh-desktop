@@ -1,34 +1,78 @@
-# electron-app
+# DeepSeek Harness Desktop
 
-An Electron application with React and TypeScript
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（dsh）的 Electron 桌面壳：把 `dsh web` 作为 sidecar 子进程托管，双击即用 dsh 的 Web UI，无需终端或本地 Node。
 
-## Recommended IDE Setup
+架构与设计决策详见 [docs/dsh-electron-desktop.md](docs/dsh-electron-desktop.md)（含上游调研、方案对比、M1/M2 实施记录）。
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
+## 工作方式
 
-## Project Setup
+- 主进程预分配一个回环空闲端口，spawn `dsh web --no-open --port <p>`，轮询就绪后把窗口切到 `http://127.0.0.1:<p>`。
+- 打包后的 App 用**自身二进制**（`ELECTRON_RUN_AS_NODE=1` + `--expose-internals`）运行内置的 dsh，用户机器不需要 Node。
+- dsh runtime 以 tarball 随安装包分发，首启解压到 `<userData>/dsh-runtime/<version>/`，后续启动复用；版本由 `package.json` 的 `config.dshVersion` 锁定。
+- 退出走进程组信号（SIGTERM → 6s → SIGKILL），不残留 dsh 进程。
+- dsh 以启动 cwd 为 workspace 根；当前默认 `~`，可用 `DSH_WORKSPACE` 覆盖。
 
-### Install
+## 环境要求
 
-```bash
-$ pnpm install
-```
+- Node.js ≥ 22.12（开发/构建机；最终用户无需）
+- pnpm ≥ 11
 
-### Development
-
-```bash
-$ pnpm dev
-```
-
-### Build
+## 常用命令
 
 ```bash
-# For windows
-$ pnpm build:win
-
-# For macOS
-$ pnpm build:mac
-
-# For Linux
-$ pnpm build:linux
+pnpm install        # 安装依赖
+pnpm dev            # 开发模式（HMR）
+pnpm typecheck      # TS7 (tsc) 类型检查
+pnpm lint           # ESLint
+pnpm prepare:dsh    # 生成 build/dsh-runtime-<version>.tgz（npm 安装锁定版本的 dsh）
+pnpm build:unpack   # 打包未分发的目录版（mac: dist/mac-arm64/）
+pnpm build:mac      # macOS 安装包
+pnpm build:win      # Windows 安装包
+pnpm build:linux    # Linux 安装包
 ```
+
+## 开发
+
+dev 模式下 sidecar 启动顺序：`DSH_COMMAND`（显式覆盖）→ 打包 runtime（若存在）→ `npx -y @deepseek-ai/dsh`（冷启动会先下载，慢网络下可能数分钟）。
+
+常用环境变量：
+
+| 变量 | 作用 |
+|---|---|
+| `DSH_COMMAND` | 覆盖 dsh 启动命令（空格分词），如指向本地安装或源码 checkout：`DSH_COMMAND="node --import tsx/esm /path/to/deepseek-harness/apps/cli/src/bin.ts"` |
+| `DSH_WORKSPACE` | sidecar 的 cwd，即 dsh 的 workspace 根（读取其中的 `AGENTS.md`/`CLAUDE.md`） |
+| `DSH_HOME` | dsh 的 home 目录（profile、凭据、配置）；缺省 `~/.dsh`，调试时建议隔离 |
+
+凭据沿用 dsh 自身的解析链（环境变量 → `$DSH_HOME/.credentials.yaml` → cwd `.env` → `$DSH_HOME/.env`），App 不代理 API Key。
+
+### 升级 dsh
+
+改 `package.json` 的 `config.dshVersion`，重跑 `pnpm prepare:dsh` 重新打包。dsh 处于 developer preview，升级前建议先在上游 changelog 里确认 CLI 面（`web`/`--port`/`--no-open`/信号语义）没有破坏性变化。
+
+### 工具链说明
+
+- TypeScript 7（Go 编译器）负责 `tsc`；`typescript-eslint` 依赖 TS6 API（`typescript` 别名到 `@typescript/typescript6`，另以 `typescript-7` 别名提供真 TS7）。typescript-eslint 支持 7.1 后可去掉别名。
+- vite 8（Rolldown）+ electron-vite 6 beta + @vitejs/plugin-react 6。
+
+## 项目结构
+
+```
+src/
+├── main/          # Electron 主进程
+│   ├── index.ts   # 窗口/生命周期/IPC 接线
+│   └── dsh.ts     # sidecar 管理器（端口、spawn、就绪探测、进程组回收、runtime 解压）
+├── preload/       # contextBridge：window.api.dsh（状态/重启/订阅）
+├── renderer/      # 启动页/错误页（React）；正常态由主进程 loadURL 切到 dsh UI
+└── shared/        # 跨进程共享类型
+scripts/
+└── prepare-dsh-runtime.mjs  # 生成随包分发的 dsh runtime tarball
+```
+
+## 已验收（macOS arm64）
+
+- dev 与打包 App：sidecar ready → UI 可用（HTTP 200）
+- 打包 App 冷启动：自动解压 runtime → sidecar 跑在 App 二进制下 → 正常服务
+- 退出（含 macOS quit 路径）：无残留 dsh 进程
+- sidecar 崩溃：窗口切回错误页，展示日志尾部并可重启
+
+Windows/Linux 打包路径已接线但未在本机验证。
