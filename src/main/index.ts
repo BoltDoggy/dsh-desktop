@@ -1,12 +1,22 @@
-import { app, shell, BrowserWindow, ipcMain, Menu, type MenuItemConstructorOptions } from 'electron'
+import {
+  app,
+  shell,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  type Tray,
+  type MenuItemConstructorOptions
+} from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { DshManager } from './dsh'
 import { setupUpdater, checkForUpdates } from './updater'
+import { setupTray } from './tray'
 
 let mainWindow: BrowserWindow | null = null
 let manager: DshManager | null = null
+let tray: Tray | null = null
 let cleanedUp = false
 
 function isLocalPageUrl(url: string): boolean {
@@ -102,6 +112,17 @@ function createWindow(): void {
   if (status?.state === 'ready' && status.url) void win.loadURL(status.url)
 }
 
+/** Show/focus the window, recreating it if it was closed (tray, relaunch). */
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
 function startDsh(): void {
   if (!manager) {
     manager = new DshManager()
@@ -162,11 +183,7 @@ if (!gotTheLock) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    const win = mainWindow
-    if (win) {
-      if (win.isMinimized()) win.restore()
-      win.focus()
-    }
+    showMainWindow()
   })
 
   // This method will be called when Electron has finished
@@ -199,6 +216,11 @@ if (!gotTheLock) {
     setupMenu()
     createWindow()
     startDsh()
+    tray = setupTray({
+      showMainWindow,
+      restartDsh: () => void manager?.restart(),
+      checkForUpdates
+    })
     // Background update checks against GitHub Releases; cleanup() runs before
     // quit-and-install so the sidecar is reaped first.
     setupUpdater(() => cleanup())
@@ -211,10 +233,17 @@ if (!gotTheLock) {
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-      app.quit()
-    }
+    // Stay resident: on macOS by convention, elsewhere via the tray (the app
+    // menu is gone with the window, so quitting comes from the tray menu).
+    // Without a tray (creation failed, no system-tray support) fall back to
+    // the quit-on-close behavior.
+    if (process.platform === 'darwin' || tray) return
+    app.quit()
   })
+
+  // Remove the tray icon explicitly; quitting without destroy() can leave a
+  // ghost icon behind on Windows/Linux.
+  app.on('will-quit', () => tray?.destroy())
 
   // Tear the sidecar down before the process goes away: one SIGTERM, a 6s
   // drain budget, then SIGKILL (DshManager.teardown). Quitting is deferred

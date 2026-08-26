@@ -12,6 +12,7 @@
 - 退出走进程组信号（SIGTERM → 6s → SIGKILL），不残留 dsh 进程。
 - sidecar 崩溃时日志落盘到 `<userData>/logs/dsh-<时间戳>.log`（保留最近 20 份），错误页可一键定位。
 - dsh 以启动 cwd 为初始 workspace 根（默认 `~`，可用 `DSH_WORKSPACE` 覆盖）；workspace 的选择与切换由 dsh Web UI 自带的管理界面完成，App 不重复提供。
+- 关窗不退出：App 驻留系统托盘（菜单栏图标），dsh 后台继续运行；托盘菜单提供「打开主窗口 / 重启 dsh 服务 / 检查更新… / 退出」（Windows 左键点托盘直接唤起窗口，macOS 点按即弹菜单）。真正退出（托盘「退出」/`Cmd+Q`）才回收 sidecar。
 
 ## 环境要求
 
@@ -68,7 +69,9 @@ dev 模式下 sidecar 启动顺序：`DSH_COMMAND`（显式覆盖）→ 打包 r
 src/
 ├── main/          # Electron 主进程
 │   ├── index.ts   # 窗口/生命周期/IPC 接线
-│   └── dsh.ts     # sidecar 管理器（端口、spawn、就绪探测、进程组回收、runtime 解压）
+│   ├── dsh.ts     # sidecar 管理器（端口、spawn、就绪探测、进程组回收、runtime 解压）
+│   ├── updater.ts # 自动更新（GitHub Releases）
+│   └── tray.ts    # 托盘（关窗驻留 + 托盘菜单）
 ├── preload/       # contextBridge：window.api.dsh（状态/重启/订阅）
 ├── renderer/      # 启动页/错误页（React）；正常态由主进程 loadURL 切到 dsh UI
 └── shared/        # 跨进程共享类型
