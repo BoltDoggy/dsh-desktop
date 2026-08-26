@@ -10,6 +10,8 @@
 - 打包后的 App 用**自身二进制**（`ELECTRON_RUN_AS_NODE=1` + `--expose-internals`）运行内置的 dsh，用户机器不需要 Node。
 - dsh runtime 以 tarball 随安装包分发，首启解压到 `<userData>/dsh-runtime/<version>/`，后续启动复用；版本由 `package.json` 的 `config.dshVersion` 锁定。
 - 退出走进程组信号（SIGTERM → 6s → SIGKILL），不残留 dsh 进程。
+- sidecar 崩溃时日志落盘到 `<userData>/logs/dsh-<时间戳>.log`（保留最近 20 份），错误页可一键定位。
+- 启动前按 dsh 的凭据解析链探测（`DEEPSEEK_API_KEY` → `$DSH_HOME/.credentials.yaml` → `.env`）；缺失时启动页给出引导，App 不代理、不存储 Key。
 - dsh 以启动 cwd 为 workspace 根；可在 App 内切换（文件菜单 / 启动页底部），选择会持久化到 `<userData>/workspace.json`，未选择时默认 `~`，`DSH_WORKSPACE` 仍可覆盖。
 
 ## 环境要求

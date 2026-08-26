@@ -36,6 +36,34 @@ function WorkspaceBar({ status }: { status: DshStatus }): React.JSX.Element {
   )
 }
 
+/** First-launch guidance when the dsh credential chain resolves nothing (docs §3.6). */
+function CredentialsHint(): React.JSX.Element | null {
+  const [present, setPresent] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    void window.api.dsh.getStatus().then((s) => setPresent(s?.credentials ?? null))
+    return window.api.dsh.onState((s) => setPresent(s.credentials))
+  }, [])
+
+  if (present !== false) return null
+  return (
+    <div className="dsh__creds">
+      <p>未检测到 DeepSeek API 凭据，dsh 可能无法调用模型。</p>
+      <p>
+        在终端运行一次 <code>dsh</code> 完成登录，或设置 <code>DEEPSEEK_API_KEY</code>{' '}
+        环境变量后再启动本应用。
+      </p>
+      <button
+        type="button"
+        className="dsh__link"
+        onClick={() => void window.api.dsh.recheckCredentials().then(setPresent)}
+      >
+        重新检测
+      </button>
+    </div>
+  )
+}
+
 function App(): React.JSX.Element {
   const [status, setStatus] = useState<DshStatus | null>(null)
   const [restarting, setRestarting] = useState(false)
@@ -82,6 +110,7 @@ function App(): React.JSX.Element {
           首次启动需要初始化本地 profile（首次通过 npx 运行还会下载 dsh），可能需要一些时间。
         </p>
         {elapsed > 0 && <p className="dsh__elapsed">已等待 {elapsed} 秒…</p>}
+        {status && <CredentialsHint />}
         {status && <WorkspaceBar status={status} />}
       </main>
     )
@@ -110,6 +139,18 @@ function App(): React.JSX.Element {
         </button>
       </div>
       {status.logTail.length > 0 && <pre className="dsh__log">{status.logTail.join('\n')}</pre>}
+      {status.logFile && (
+        <p className="dsh__logfile">
+          日志已保存到 <code>{status.logFile}</code>
+          <button
+            type="button"
+            className="dsh__link"
+            onClick={() => void window.api.dsh.revealLog()}
+          >
+            打开位置
+          </button>
+        </p>
+      )}
       <WorkspaceBar status={status} />
     </main>
   )

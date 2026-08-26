@@ -191,6 +191,13 @@ if (!gotTheLock) {
       return manager.status
     })
     ipcMain.handle('dsh:select-workspace', () => pickWorkspace())
+    ipcMain.handle('dsh:recheck-credentials', () => manager?.recheckCredentials() ?? false)
+    ipcMain.handle('dsh:reveal-log', () => {
+      const logFile = manager?.status.logFile ?? null
+      if (logFile === null) return false
+      shell.showItemInFolder(logFile)
+      return true
+    })
 
     setupMenu()
     createWindow()

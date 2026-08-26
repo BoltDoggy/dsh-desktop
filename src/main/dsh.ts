@@ -174,6 +174,31 @@ function resolveWorkspace(): string {
   return readPersistedWorkspace() ?? homedir()
 }
 
+/**
+ * Mirror dsh's own credential chain (docs §3.6): inherited env, then
+ * $DSH_HOME/.credentials.yaml, then .env files (workspace before home).
+ * Used only to steer first-launch guidance — the app never proxies keys.
+ */
+function hasCredentials(workspace: string): boolean {
+  if (process.env.DEEPSEEK_API_KEY && process.env.DEEPSEEK_API_KEY !== '') return true
+  const home = process.env.DSH_HOME?.trim() || join(homedir(), '.dsh')
+  if (existsSync(join(home, '.credentials.yaml'))) {
+    try {
+      if (readFileSync(join(home, '.credentials.yaml'), 'utf8').trim() !== '') return true
+    } catch {
+      // unreadable — let the later candidates decide
+    }
+  }
+  for (const envPath of [join(workspace, '.env'), join(home, '.env')]) {
+    try {
+      if (/^DEEPSEEK_API_KEY=.+/m.test(readFileSync(envPath, 'utf8'))) return true
+    } catch {
+      // missing file — next candidate
+    }
+  }
+  return false
+}
+
 /** Ask the OS for a free loopback port (listen on 0, read it back, release). */
 function allocateLoopbackPort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -231,6 +256,10 @@ export class DshManager {
   private restartChain: Promise<void> = Promise.resolve()
   /** Workspace root used as the sidecar cwd (docs §3.5). */
   private workspace: string = resolveWorkspace()
+  /** Latest credential-chain detection result (docs §3.6). */
+  private credentials: boolean = false
+  /** Crash dump path under userData/logs, null until one is written. */
+  private crashLogFile: string | null = null
   /**
    * Bumped whenever the current boot is abandoned (restart). An in-flight
    * doStart from an older generation must stop silently instead of emitting
@@ -254,8 +283,16 @@ export class DshManager {
       url: this.port === null ? null : `http://127.0.0.1:${this.port}`,
       exitCode: this.exitCode,
       signal: this.signal,
-      logTail: [...this.logTail]
+      logTail: [...this.logTail],
+      logFile: this.crashLogFile,
+      credentials: this.credentials
     }
+  }
+
+  /** Re-run the credential chain against the current workspace/home. */
+  recheckCredentials(): boolean {
+    this.credentials = hasCredentials(this.workspace)
+    return this.credentials
   }
 
   /** Boot the sidecar; resolves once the outcome is known (ready or crashed). */
@@ -383,6 +420,7 @@ export class DshManager {
     const { command, args: baseArgs, shell, env: specEnv } = resolveSpawnSpec()
     const args = [...baseArgs, 'web', '--no-open', '--port', String(port)]
     const cwd = this.workspace
+    this.credentials = hasCredentials(cwd)
     this.logLine(`spawn: ${command} ${args.join(' ')} (cwd: ${cwd})`)
 
     let child: ChildProcess
@@ -507,6 +545,34 @@ export class DshManager {
   private setState(state: DshState): void {
     this.state = state
     console.log(`[dsh] state -> ${state}`)
+    if (state === 'crashed') this.dumpCrashLog()
     for (const listener of this.listeners) listener(this.status)
+  }
+
+  /**
+   * Persist the in-memory log tail when the sidecar dies, so a crash is
+   * diagnosable after the app restarts (docs §5 M3). Keeps the newest 20
+   * dumps; failures to write never mask the state transition.
+   */
+  private dumpCrashLog(): void {
+    try {
+      const dir = join(app.getPath('userData'), 'logs')
+      mkdirSync(dir, { recursive: true })
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+      const file = join(dir, `dsh-${stamp}.log`)
+      writeFileSync(file, `${this.logTail.join('\n')}\n`)
+      this.crashLogFile = file
+      const dumps = readdirSync(dir)
+        .filter((name) => /^dsh-.*\.log$/.test(name))
+        .sort()
+      while (dumps.length > 20) {
+        const stale = dumps.shift()
+        if (stale === undefined) break
+        rmSync(join(dir, stale), { force: true })
+      }
+      console.log(`[dsh] crash log written to ${file}`)
+    } catch (error) {
+      console.error(`[dsh] could not write crash log: ${String(error)}`)
+    }
   }
 }
