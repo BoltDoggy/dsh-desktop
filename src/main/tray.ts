@@ -1,5 +1,6 @@
-import { Menu, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron'
+import { app, Menu, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron'
 import icon from '../../resources/icon.png?asset'
+import trayTemplate from '../../resources/tray-template.png?asset'
 
 export interface TrayActions {
   showMainWindow: () => void
@@ -15,7 +16,14 @@ export interface TrayActions {
  * fall back to quit-on-window-closed.
  */
 export function setupTray(actions: TrayActions): Tray | null {
-  const image = nativeImage.createFromPath(icon).resize({ width: 16, height: 16 })
+  // macOS: monochrome whale template image (adapts to the menu-bar's light or
+  // dark appearance); the @2x sibling next to the file is picked up for
+  // retina. Elsewhere: a shrunken copy of the colorful app icon.
+  const image =
+    process.platform === 'darwin'
+      ? nativeImage.createFromPath(trayTemplate)
+      : nativeImage.createFromPath(icon).resize({ width: 16, height: 16 })
+  if (process.platform === 'darwin') image.setTemplateImage(true)
   let tray: Tray
   try {
     tray = new Tray(image)
@@ -31,7 +39,9 @@ export function setupTray(actions: TrayActions): Tray | null {
     { label: '重启 dsh 服务', click: () => actions.restartDsh() },
     { label: '检查更新…', click: () => actions.checkForUpdates() },
     { type: 'separator' },
-    { role: 'quit' }
+    // Explicit label: role:'quit' renders as English "Quit <package name>",
+    // clashing with the Chinese menu.
+    { label: '退出', accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
   ]
   tray.setContextMenu(Menu.buildFromTemplate(template))
 
