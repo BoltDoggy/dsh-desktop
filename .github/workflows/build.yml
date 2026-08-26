@@ -72,6 +72,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec electron-vite build
       - run: pnpm prepare:dsh
+        env:
+          # mac runner has 7 GB RAM → V8 caps the heap near 2 GB and npm's
+          # install of dsh (~455 packages) OOMs; raise it explicitly
+          NODE_OPTIONS: --max-old-space-size=4096
       - name: Package (electron-builder)
         run: pnpm exec electron-builder --${{ matrix.target }} --publish ${{ env.PUBLISH }}
         env:
