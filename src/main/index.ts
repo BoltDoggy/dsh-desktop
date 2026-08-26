@@ -1,12 +1,4 @@
-import {
-  app,
-  shell,
-  BrowserWindow,
-  ipcMain,
-  Menu,
-  dialog,
-  type MenuItemConstructorOptions
-} from 'electron'
+import { app, shell, BrowserWindow, ipcMain, Menu, type MenuItemConstructorOptions } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -101,26 +93,7 @@ function startDsh(): void {
   void manager.start()
 }
 
-/**
- * Folder picker for the dsh workspace root (docs §3.5). A confirmed pick is
- * persisted and reboots the sidecar into the new cwd; returns the picked
- * path, or null when the dialog was dismissed.
- */
-async function pickWorkspace(): Promise<string | null> {
-  const options: Electron.OpenDialogOptions = {
-    title: '选择 dsh 工作区',
-    properties: ['openDirectory', 'createDirectory']
-  }
-  const result = mainWindow
-    ? await dialog.showOpenDialog(mainWindow, options)
-    : await dialog.showOpenDialog(options)
-  const dir = result.canceled ? null : (result.filePaths[0] ?? null)
-  if (dir === null) return null
-  await manager?.setWorkspace(dir)
-  return dir
-}
-
-/** Application menu: our workspace controls plus the standard role menus. */
+/** Application menu: sidecar controls plus the standard role menus. */
 function setupMenu(): void {
   const isMac = process.platform === 'darwin'
   const appMenu: MenuItemConstructorOptions[] = isMac ? [{ role: 'appMenu' }] : []
@@ -130,11 +103,6 @@ function setupMenu(): void {
     {
       label: '文件',
       submenu: [
-        {
-          label: '选择工作区…',
-          accelerator: 'CmdOrCtrl+Alt+O',
-          click: () => void pickWorkspace()
-        },
         {
           label: '重启 dsh 服务',
           accelerator: 'CmdOrCtrl+Alt+R',
@@ -190,7 +158,6 @@ if (!gotTheLock) {
       await manager.restart()
       return manager.status
     })
-    ipcMain.handle('dsh:select-workspace', () => pickWorkspace())
     ipcMain.handle('dsh:reveal-log', () => {
       const logFile = manager?.status.logFile ?? null
       if (logFile === null) return false

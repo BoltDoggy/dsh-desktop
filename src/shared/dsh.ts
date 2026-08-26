@@ -9,8 +9,6 @@ export type DshState = 'starting' | 'ready' | 'crashed' | 'stopped'
 
 export interface DshStatus {
   state: DshState
-  /** Workspace root the sidecar runs in (its cwd). */
-  workspace: string
   port: number | null
   url: string | null
   exitCode: number | null
@@ -24,8 +22,6 @@ export interface DshStatus {
 export interface DshApi {
   getStatus(): Promise<DshStatus | null>
   restart(): Promise<DshStatus | null>
-  /** Open the workspace folder picker; a pick reboots the sidecar in it. */
-  selectWorkspace(): Promise<string | null>
   /** Reveal the last crash log in the OS file manager, if one exists. */
   revealLog(): Promise<boolean>
   /** Subscribe to state transitions; returns an unsubscribe function. */

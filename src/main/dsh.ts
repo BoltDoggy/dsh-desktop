@@ -6,7 +6,6 @@ import {
   readdirSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
   type Dirent
 } from 'node:fs'
@@ -144,36 +143,6 @@ function resolveSpawnSpec(): SpawnSpec {
     : { command: 'npx', args: ['-y', '@deepseek-ai/dsh'], shell: false }
 }
 
-/** Persisted workspace choice (the in-app folder picker), under userData. */
-function workspacePrefPath(): string {
-  return join(app.getPath('userData'), 'workspace.json')
-}
-
-function readPersistedWorkspace(): string | null {
-  try {
-    const value = JSON.parse(readFileSync(workspacePrefPath(), 'utf8')).workspace
-    // A directory that vanished since the pick is worthless — fall back.
-    return typeof value === 'string' && value !== '' && statSync(value).isDirectory() ? value : null
-  } catch {
-    return null
-  }
-}
-
-function persistWorkspace(dir: string): void {
-  try {
-    writeFileSync(workspacePrefPath(), `${JSON.stringify({ workspace: dir }, null, 2)}\n`)
-  } catch (error) {
-    console.error(`[dsh] could not persist workspace choice: ${String(error)}`)
-  }
-}
-
-/** Sidecar cwd = dsh workspace root: DSH_WORKSPACE beats the pick, homedir is the floor. */
-function resolveWorkspace(): string {
-  const fromEnv = process.env.DSH_WORKSPACE?.trim()
-  if (fromEnv) return fromEnv
-  return readPersistedWorkspace() ?? homedir()
-}
-
 /** Ask the OS for a free loopback port (listen on 0, read it back, release). */
 function allocateLoopbackPort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -229,8 +198,6 @@ export class DshManager {
   private exited: Promise<void> = Promise.resolve()
   /** Serializes restarts so two callers cannot interleave teardown/start. */
   private restartChain: Promise<void> = Promise.resolve()
-  /** Workspace root used as the sidecar cwd (docs §3.5). */
-  private workspace: string = resolveWorkspace()
   /** Crash dump path under userData/logs, null until one is written. */
   private crashLogFile: string | null = null
   /**
@@ -251,7 +218,6 @@ export class DshManager {
   get status(): DshStatus {
     return {
       state: this.state,
-      workspace: this.workspace,
       port: this.port,
       url: this.port === null ? null : `http://127.0.0.1:${this.port}`,
       exitCode: this.exitCode,
@@ -285,19 +251,6 @@ export class DshManager {
     await this.teardown(null)
     this.startPromise = null
     await this.start()
-  }
-
-  /**
-   * Switch the dsh workspace root (the sidecar cwd), persist the choice, and
-   * reboot the sidecar into it. An explicit in-app pick outranks the
-   * DSH_WORKSPACE env default for the rest of the session.
-   */
-  async setWorkspace(dir: string): Promise<void> {
-    this.workspace = dir
-    delete process.env.DSH_WORKSPACE
-    persistWorkspace(dir)
-    this.logLine(`workspace set to ${dir}; restarting sidecar`)
-    await this.restart()
   }
 
   /**
@@ -385,7 +338,9 @@ export class DshManager {
 
     const { command, args: baseArgs, shell, env: specEnv } = resolveSpawnSpec()
     const args = [...baseArgs, 'web', '--no-open', '--port', String(port)]
-    const cwd = this.workspace
+    // Sidecar cwd = workspace root for dsh's initial workspace (docs §3.5);
+    // further workspace switching happens inside the dsh web UI itself.
+    const cwd = process.env.DSH_WORKSPACE?.trim() || homedir()
     this.logLine(`spawn: ${command} ${args.join(' ')} (cwd: ${cwd})`)
 
     let child: ChildProcess
@@ -449,7 +404,7 @@ export class DshManager {
 
     // A crash while serving (after doStart already reported ready) is the only
     // transition not owned by the startup race below. Exits of superseded
-    // children (workspace switch) belong to the newer boot, not to us.
+    // children (restart) belong to the newer boot, not to us.
     void died.then(() => {
       if (this.child !== child) return
       if (!this.tearingDown && this.state === 'ready') {

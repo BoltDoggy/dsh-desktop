@@ -13,30 +13,6 @@ function describeExit(status: DshStatus): string {
   return '无退出记录'
 }
 
-function basename(dir: string): string {
-  const trimmed = dir.replace(/[/\\]+$/, '')
-  const slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
-  return slash >= 0 ? trimmed.slice(slash + 1) : trimmed
-}
-
-/** Small persistent footer: current workspace + switch entry. */
-function WorkspaceBar({ status }: { status: DshStatus }): React.JSX.Element {
-  const handleSwitch = (): void => {
-    void window.api.dsh.selectWorkspace()
-  }
-  return (
-    <footer className="dsh__workspace">
-      <span className="dsh__workspace-label" title={status.workspace}>
-        工作区：{basename(status.workspace) || status.workspace}
-      </span>
-      <button type="button" className="dsh__link" onClick={handleSwitch}>
-        切换…
-      </button>
-    </footer>
-  )
-}
-
-/** First-launch guidance when the dsh credential chain resolves nothing (docs §3.6). */
 function App(): React.JSX.Element {
   const [status, setStatus] = useState<DshStatus | null>(null)
   const [restarting, setRestarting] = useState(false)
@@ -83,7 +59,6 @@ function App(): React.JSX.Element {
           首次启动需要初始化本地 profile（首次通过 npx 运行还会下载 dsh），可能需要一些时间。
         </p>
         {elapsed > 0 && <p className="dsh__elapsed">已等待 {elapsed} 秒…</p>}
-        {status && <WorkspaceBar status={status} />}
       </main>
     )
   }
@@ -92,7 +67,6 @@ function App(): React.JSX.Element {
     return (
       <main className="dsh dsh--starting">
         <h1>正在打开 DeepSeek Harness…</h1>
-        <WorkspaceBar status={status} />
       </main>
     )
   }
@@ -123,7 +97,6 @@ function App(): React.JSX.Element {
           </button>
         </p>
       )}
-      <WorkspaceBar status={status} />
     </main>
   )
 }

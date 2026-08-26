@@ -7,7 +7,6 @@ const api: { dsh: DshApi } = {
   dsh: {
     getStatus: (): Promise<DshStatus | null> => ipcRenderer.invoke('dsh:get-status'),
     restart: (): Promise<DshStatus | null> => ipcRenderer.invoke('dsh:restart'),
-    selectWorkspace: (): Promise<string | null> => ipcRenderer.invoke('dsh:select-workspace'),
     revealLog: (): Promise<boolean> => ipcRenderer.invoke('dsh:reveal-log'),
     onState: (listener: (status: DshStatus) => void): (() => void) => {
       const subscription = (_event: IpcRendererEvent, status: DshStatus): void => listener(status)
