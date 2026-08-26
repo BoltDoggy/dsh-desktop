@@ -12,11 +12,25 @@
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| macOS (arm64) | [`dsh-desktop-1.0.0.dmg`](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop-1.0.0.dmg) / [zip](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/DeepSeek-Harness-1.0.0-arm64-mac.zip) | 未签名/notarize，首次打开需在「系统设置 → 隐私与安全性」放行 |
+| macOS (arm64) | [`dsh-desktop-1.0.0.dmg`](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop-1.0.0.dmg) / [zip](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/DeepSeek-Harness-1.0.0-arm64-mac.zip) | 未签名/notarize，首次打开需放行（见下方「macOS 打不开/闪退」） |
 | Windows (x64) | [`dsh-desktop-1.0.0-setup.exe`](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop-1.0.0-setup.exe) | NSIS 安装器 |
 | Linux (x64) | [AppImage](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop-1.0.0.AppImage) / [deb](https://github.com/BoltDoggy/dsh-desktop/releases/latest/download/dsh-desktop_1.0.0_amd64.deb) | AppImage 免安装直跑 |
 
 每次 push 的 CI 产物另见 workflow [Artifacts](https://github.com/BoltDoggy/dsh-desktop/actions/workflows/build.yml)（需登录 GitHub）。新版本发布流程见下「自动更新」。
+
+### macOS 打不开/闪退
+
+App 未签名。从浏览器下载的安装包带 `com.apple.quarantine` 隔离属性，macOS 26 上 Gatekeeper 对这类 App 直接 SIGKILL：双击无反应、无弹窗、无崩溃报告（直接执行二进制可见退出码 137）。放行方式任选其一：
+
+```bash
+# 方式一：移除隔离属性（推荐）
+xattr -dr com.apple.quarantine "/Applications/DeepSeek Harness.app"
+
+# 方式二：若移除后 Helper/框架仍报封签错误（sealed resources），本地 ad-hoc 重签
+codesign --force --deep -s - "/Applications/DeepSeek Harness.app"
+```
+
+或在「系统设置 → 隐私与安全性」点「仍要打开」（若出现该条目）。根治需签名构建（Developer ID + notarize），见「自动更新」节的说明。
 
 ## 工作方式
 
