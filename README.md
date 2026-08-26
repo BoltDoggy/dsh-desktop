@@ -6,6 +6,18 @@
 
 架构与设计决策详见 [docs/dsh-electron-desktop.md](docs/dsh-electron-desktop.md)（含上游调研、方案对比、M1/M2 实施记录）。
 
+## 下载
+
+CI 每次构建产出三平台安装包（workflow [Artifacts](https://github.com/BoltDoggy/dsh-desktop/actions/workflows/build.yml)，需登录 GitHub 后在对应 run 页下载）：
+
+| 平台 | 产物 | 说明 |
+|---|---|---|
+| macOS (arm64) | `dsh-desktop-<版本>-arm64-mac.zip` | 未签名/notarize，首次打开需在「系统设置 → 隐私与安全性」放行 |
+| Windows (x64) | `dsh-desktop-<版本>-setup.exe` | NSIS 安装器 |
+| Linux (x64) | `dsh-desktop-<版本>.AppImage` / `.deb` | AppImage 免安装直跑 |
+
+正式版本走 GitHub Releases：push `v*` tag 自动构建发布（见下「自动更新」）。
+
 ## 工作方式
 
 - 主进程预分配一个回环空闲端口，spawn `dsh web --no-open --port <p>`，轮询就绪后把窗口切到 `http://127.0.0.1:<p>`。
