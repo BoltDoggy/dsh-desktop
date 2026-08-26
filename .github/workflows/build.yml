@@ -71,11 +71,29 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec electron-vite build
-      - run: pnpm prepare:dsh
+      - name: Resolve dsh runtime version
+        id: dsh
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').config.dshVersion")" >> "$GITHUB_OUTPUT"
+      - name: Cache dsh runtime tarball
+        uses: actions/cache@v4
+        with:
+          # the tarball is a pure function of config.dshVersion; cache it so
+          # the ~455-package npm install only runs once per dsh version
+          path: build/dsh-runtime-*.tgz
+          key: dsh-runtime-v1-${{ steps.dsh.outputs.version }}
+      - name: Prepare dsh runtime (skipped when cached)
+        shell: bash
         env:
           # mac runner has 7 GB RAM → V8 caps the heap near 2 GB and npm's
           # install of dsh (~455 packages) OOMs; raise it explicitly
           NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          if ls build/dsh-runtime-*.tgz >/dev/null 2>&1; then
+            echo "dsh runtime tarball restored from cache, skipping npm install"
+          else
+            pnpm prepare:dsh
+          fi
       - name: Package (electron-builder)
         run: pnpm exec electron-builder --${{ matrix.target }} --publish ${{ env.PUBLISH }}
         env:
