@@ -78,10 +78,13 @@ jobs:
       - name: Cache dsh runtime tarball
         uses: actions/cache@v4
         with:
-          # the tarball is a pure function of config.dshVersion; cache it so
-          # the ~455-package npm install only runs once per dsh version
+          # The tarball is platform-specific (npm resolves per-OS native
+          # optional deps like @img/sharp-* at install time) and the cache
+          # service does not isolate entries by runner OS — key on it, or
+          # e.g. the mac tarball gets restored into the win build. Script
+          # hash guards against stale tarballs if the install logic changes.
           path: build/dsh-runtime-*.tgz
-          key: dsh-runtime-v1-${{ steps.dsh.outputs.version }}
+          key: dsh-runtime-v1-${{ runner.os }}-${{ hashFiles('scripts/prepare-dsh-runtime.mjs') }}-${{ steps.dsh.outputs.version }}
       - name: Prepare dsh runtime (skipped when cached)
         shell: bash
         env:
